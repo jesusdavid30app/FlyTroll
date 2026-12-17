@@ -1,19 +1,19 @@
 --==============================================================
---  FLY TROLL V2.0  |  Sistema automático de detección
---  Ejecutor (cliente). Tecla para cerrar la UI: F2
+--  FLY TROLL V2.1  |  fix de detección + CFrame primario
+--  F2 oculta la UI
 --==============================================================
-local Players    = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UIS        = game:GetService("UserInputService")
+local Players     = game:GetService("Players")
+local RunService  = game:GetService("RunService")
+local UIS         = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 
 local CONFIG = {
-	Radio            = 10,   -- studs
-	Cooldown         = 3,    -- segundos, individual por jugador
+	Radio            = 12,
+	Cooldown         = 3,
 	FuerzaVertical   = 180,
 	FuerzaHorizontal = 90,
-	Ragdoll          = 3,    -- segundos en PlatformStand
-	Modo             = "velocity", -- "velocity" (física) | "cframe" (visual garantizado)
+	Ragdoll          = 3,
+	Modo             = "cframe",
 }
 
 local ACTIVO    = false
@@ -21,17 +21,26 @@ local lastFling = {}
 local enVuelo   = {}
 
 --=========================== UI ===============================
-local parentGui = (gethui and select(2, pcall(gethui))) or LocalPlayer:WaitForChild("PlayerGui")
+local parentGui
+do
+	local ok, hui = pcall(function() return gethui() end)
+	if ok and typeof(hui) == "Instance" then
+		parentGui = hui
+	else
+		parentGui = LocalPlayer:WaitForChild("PlayerGui")
+	end
+end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "FlyTrollV2"
+gui.Name = "FlyTrollV21"
 gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
 gui.Parent = parentGui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(268, 348)
-main.Position = UDim2.new(0, 24, 0.5, -174)
+main.Size = UDim2.fromOffset(268, 402)
+main.Position = UDim2.new(0, 24, 0.5, -201)
 main.BackgroundColor3 = Color3.fromRGB(14, 17, 23)
 main.BorderSizePixel = 0
 main.Active = true
@@ -39,7 +48,6 @@ main.Parent = gui
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
 local stroke = Instance.new("UIStroke", main)
 stroke.Color = Color3.fromRGB(0, 220, 180)
-stroke.Thickness = 1
 stroke.Transparency = 0.5
 
 local header = Instance.new("Frame")
@@ -51,7 +59,7 @@ Instance.new("UICorner", header).CornerRadius = UDim.new(0, 10)
 
 local titulo = Instance.new("TextLabel")
 titulo.Size = UDim2.new(1, -46, 0, 24)
-titulo.Position = UDim2.new(0, 14, 0, 8)
+titulo.Position = UDim2.fromOffset(14, 8)
 titulo.BackgroundTransparency = 1
 titulo.Font = Enum.Font.GothamBold
 titulo.TextSize = 17
@@ -61,14 +69,14 @@ titulo.Text = "FLY TROLL"
 titulo.Parent = header
 
 local badge = Instance.new("TextLabel")
-badge.Size = UDim2.new(0, 96, 0, 16)
-badge.Position = UDim2.new(0, 14, 0, 26)
+badge.Size = UDim2.new(0, 120, 0, 16)
+badge.Position = UDim2.fromOffset(14, 26)
 badge.BackgroundTransparency = 1
 badge.Font = Enum.Font.GothamMedium
 badge.TextSize = 10
 badge.TextXAlignment = Enum.TextXAlignment.Left
 badge.TextColor3 = Color3.fromRGB(0, 220, 180)
-badge.Text = "AUTO MODE  //  V2.0"
+badge.Text = "AUTO MODE  //  V2.1 FIX"
 badge.Parent = header
 
 local cerrar = Instance.new("TextButton")
@@ -86,7 +94,7 @@ cerrar.MouseButton1Click:Connect(function() gui.Enabled = false end)
 
 local sec = Instance.new("TextLabel")
 sec.Size = UDim2.new(1, -28, 0, 16)
-sec.Position = UDim2.new(0, 14, 0, 56)
+sec.Position = UDim2.fromOffset(14, 56)
 sec.BackgroundTransparency = 1
 sec.Font = Enum.Font.GothamBold
 sec.TextSize = 10
@@ -97,7 +105,7 @@ sec.Parent = main
 
 local sub = Instance.new("TextLabel")
 sub.Size = UDim2.new(1, -28, 0, 16)
-sub.Position = UDim2.new(0, 14, 0, 72)
+sub.Position = UDim2.fromOffset(14, 72)
 sub.BackgroundTransparency = 1
 sub.Font = Enum.Font.Gotham
 sub.TextSize = 10
@@ -115,7 +123,7 @@ local function fila(nombre, valor, min, max, paso, onChange)
 	Instance.new("UICorner", f).CornerRadius = UDim.new(0, 6)
 
 	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(1, -86, 1, 0)
+	l.Size = UDim2.new(1, -110, 1, 0)
 	l.Position = UDim2.fromOffset(10, 0)
 	l.BackgroundTransparency = 1
 	l.Font = Enum.Font.GothamMedium
@@ -173,37 +181,34 @@ local function fila(nombre, valor, min, max, paso, onChange)
 	return f
 end
 
-local f1 = fila("Radio de detección", CONFIG.Radio, 3, 60, 1, function(n) CONFIG.Radio = n end)
-f1.Position = UDim2.new(0, 14, 0, 96)
-
-local f2 = fila("Cooldown por jugador", CONFIG.Cooldown, 1, 15, 1, function(n) CONFIG.Cooldown = n end)
-f2.Position = UDim2.new(0, 14, 0, 142)
-
-local f3 = fila("Fuerza vertical", CONFIG.FuerzaVertical, 40, 400, 20, function(n) CONFIG.FuerzaVertical = n end)
-f3.Position = UDim2.new(0, 14, 0, 188)
-
-local f4 = fila("Fuerza horizontal", CONFIG.FuerzaHorizontal, 20, 300, 10, function(n) CONFIG.FuerzaHorizontal = n end)
-f4.Position = UDim2.new(0, 14, 0, 234)
+fila("Radio de detección", CONFIG.Radio, 3, 60, 1, function(n) CONFIG.Radio = n end)
+	.Position = UDim2.fromOffset(14, 96)
+fila("Cooldown por jugador", CONFIG.Cooldown, 1, 15, 1, function(n) CONFIG.Cooldown = n end)
+	.Position = UDim2.fromOffset(14, 142)
+fila("Fuerza vertical", CONFIG.FuerzaVertical, 40, 400, 20, function(n) CONFIG.FuerzaVertical = n end)
+	.Position = UDim2.fromOffset(14, 188)
+fila("Fuerza horizontal", CONFIG.FuerzaHorizontal, 20, 300, 10, function(n) CONFIG.FuerzaHorizontal = n end)
+	.Position = UDim2.fromOffset(14, 234)
 
 local modoBtn = Instance.new("TextButton")
 modoBtn.Size = UDim2.new(1, -28, 0, 26)
-modoBtn.Position = UDim2.new(0, 14, 0, 280)
+modoBtn.Position = UDim2.fromOffset(14, 280)
 modoBtn.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
 modoBtn.BorderSizePixel = 0
 modoBtn.Font = Enum.Font.GothamMedium
 modoBtn.TextSize = 10
 modoBtn.TextColor3 = Color3.fromRGB(150, 165, 180)
-modoBtn.Text = "MODO: VELOCIDAD  (cambiar)"
+modoBtn.Text = "MODO: CFRAME  (cambiar)"
 modoBtn.Parent = main
 Instance.new("UICorner", modoBtn).CornerRadius = UDim.new(0, 6)
 modoBtn.MouseButton1Click:Connect(function()
-	CONFIG.Modo = (CONFIG.Modo == "velocity") and "cframe" or "velocity"
-	modoBtn.Text = "MODO: " .. (CONFIG.Modo == "velocity" and "VELOCIDAD" or "CFRAME") .. "  (cambiar)"
+	CONFIG.Modo = (CONFIG.Modo == "cframe") and "velocity" or "cframe"
+	modoBtn.Text = "MODO: " .. string.upper(CONFIG.Modo) .. "  (cambiar)"
 end)
 
 local boton = Instance.new("TextButton")
 boton.Size = UDim2.new(1, -28, 0, 34)
-boton.Position = UDim2.new(0, 14, 0, 312)
+boton.Position = UDim2.fromOffset(14, 312)
 boton.BackgroundColor3 = Color3.fromRGB(0, 200, 160)
 boton.BorderSizePixel = 0
 boton.Font = Enum.Font.GothamBold
@@ -215,7 +220,7 @@ Instance.new("UICorner", boton).CornerRadius = UDim.new(0, 7)
 
 local estado = Instance.new("TextLabel")
 estado.Size = UDim2.new(1, -28, 0, 18)
-estado.Position = UDim2.new(0, 14, 0, 350)
+estado.Position = UDim2.fromOffset(14, 350)
 estado.BackgroundTransparency = 1
 estado.Font = Enum.Font.GothamMedium
 estado.TextSize = 10
@@ -224,7 +229,18 @@ estado.TextColor3 = Color3.fromRGB(110, 122, 135)
 estado.Text = "Estado: esperando activación"
 estado.Parent = main
 
--- Arrastrar
+local debug = Instance.new("TextLabel")
+debug.Size = UDim2.new(1, -28, 0, 30)
+debug.Position = UDim2.fromOffset(14, 368)
+debug.BackgroundTransparency = 1
+debug.Font = Enum.Font.Code
+debug.TextSize = 10
+debug.TextXAlignment = Enum.TextXAlignment.Left
+debug.TextYAlignment = Enum.TextYAlignment.Top
+debug.TextColor3 = Color3.fromRGB(90, 190, 160)
+debug.Text = "jugadores: -\nmas cercano: -"
+debug.Parent = main
+
 do
 	local arrastrando, offset = false, nil
 	header.InputBegan:Connect(function(i)
@@ -250,7 +266,6 @@ local function miHRP()
 end
 
 local function lanzar(player)
-	if player == LocalPlayer then return end
 	local char = player.Character
 	local hum  = char and char:FindFirstChildOfClass("Humanoid")
 	local hrp  = char and char:FindFirstChild("HumanoidRootPart")
@@ -271,10 +286,21 @@ local function lanzar(player)
 	pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
 	hum.PlatformStand = true
 
-	if CONFIG.Modo == "cframe" then
+	print(("[FLY TROLL] lanzado: %s | dist %.1f"):format(player.Name, myHrp and (hrp.Position - myHrp.Position).Magnitude or 0))
+
+	if CONFIG.Modo == "velocity" then
+		local vel = dir * CONFIG.FuerzaHorizontal + Vector3.new(0, CONFIG.FuerzaVertical, 0)
+		hrp.AssemblyLinearVelocity  = vel
+		hrp.AssemblyAngularVelocity = Vector3.new(math.random(-20, 20), math.random(-20, 20), math.random(-20, 20))
+		local bv = Instance.new("BodyVelocity")
+		bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		bv.Velocity = vel
+		bv.Parent = hrp
+		task.delay(0.35, function() bv:Destroy() end)
+	else
 		local inicio = hrp.Position
 		local t0 = os.clock()
-		local dur = 0.7
+		local dur = 0.8
 		local conn
 		conn = RunService.Heartbeat:Connect(function()
 			local t = os.clock() - t0
@@ -287,17 +313,6 @@ local function lanzar(player)
 				+ Vector3.new(0, CONFIG.FuerzaVertical * 0.9 * t - 0.5 * 196 * t * t, 0)
 			hrp.CFrame = CFrame.new(p)
 		end)
-	else
-		local vel = dir * CONFIG.FuerzaHorizontal + Vector3.new(0, CONFIG.FuerzaVertical, 0)
-		hrp.AssemblyLinearVelocity  = vel
-		hrp.AssemblyAngularVelocity = Vector3.new(
-			math.random(-20, 20), math.random(-20, 20), math.random(-20, 20)
-		)
-		local bv = Instance.new("BodyVelocity")
-		bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-		bv.Velocity = vel
-		bv.Parent = hrp
-		task.delay(0.35, function() bv:Destroy() end)
 	end
 
 	task.delay(CONFIG.Ragdoll, function()
@@ -312,7 +327,7 @@ boton.MouseButton1Click:Connect(function()
 		boton.Text = "DESACTIVAR SISTEMA"
 		boton.BackgroundColor3 = Color3.fromRGB(230, 70, 70)
 		boton.TextColor3 = Color3.fromRGB(255, 240, 240)
-		estado.Text = "Estado: ACTIVO — vigilando jugadores"
+		estado.Text = "Estado: ACTIVO — vigilando"
 		estado.TextColor3 = Color3.fromRGB(0, 220, 180)
 	else
 		boton.Text = "ACTIVAR SISTEMA"
@@ -321,30 +336,51 @@ boton.MouseButton1Click:Connect(function()
 		estado.Text = "Estado: esperando activación"
 		estado.TextColor3 = Color3.fromRGB(110, 122, 135)
 	end
+	print("[FLY TROLL] sistema:", ACTIVO and "ON" or "OFF")
 end)
 
-RunService.Heartbeat:Connect(function()
-	if not ACTIVO then return end
-	local myHrp = miHRP()
-	if not myHrp then return end
-	local miPos = myHrp.Position
+task.spawn(function()
+	while gui.Parent do
+		task.wait(0.08)
+		local myHrp = miHRP()
+		if not myHrp then
+			debug.Text = "jugadores: -\nmas cercano: sin personaje"
+			continue
+		end
 
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer then
-			local char = plr.Character
-			local hrp = char and char:FindFirstChild("HumanoidRootPart")
-			if hrp and (hrp.Position - miPos).Magnitude <= CONFIG.Radio then
-				lanzar(plr)
+		local lista = Players:GetPlayers()
+		local cercanos, masCercano = 0, math.huge
+
+		for _, plr in ipairs(lista) do
+			if plr ~= LocalPlayer then
+				local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+				if hrp then
+					local d = (hrp.Position - myHrp.Position).Magnitude
+					if d < masCercano then masCercano = d end
+					if d <= CONFIG.Radio then
+						cercanos += 1
+						if ACTIVO then lanzar(plr) end
+					end
+				end
 			end
 		end
+
+		debug.Text = ("jugadores: %d | en radio: %d\nmas cercano: %s"):format(
+			#lista - 1,
+			cercanos,
+			masCercano == math.huge and "-" or ("%.1f studs"):format(masCercano)
+		)
 	end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+	lastFling[p] = nil
+	enVuelo[p] = nil
 end)
 
 UIS.InputBegan:Connect(function(i, procesado)
 	if procesado then return end
-	if i.KeyCode == Enum.KeyCode.F2 then
-		gui.Enabled = not gui.Enabled
-	end
+	if i.KeyCode == Enum.KeyCode.F2 then gui.Enabled = not gui.Enabled end
 end)
 
-print("[FLY TROLL V2.0] Cargado. F2 oculta/muestra la UI.")
+print("[FLY TROLL V2.1] listo. Revisa el panel de diagnóstico.")
