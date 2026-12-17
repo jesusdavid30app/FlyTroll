@@ -1,5 +1,5 @@
 --==============================================================
---  FLY TROLL V2.1  |  fix de detección + CFrame primario
+--  FLY TROLL V3.0  |  Modo OTROS / YO  + prueba instantánea
 --  F2 oculta la UI
 --==============================================================
 local Players     = game:GetService("Players")
@@ -13,34 +13,30 @@ local CONFIG = {
 	FuerzaVertical   = 180,
 	FuerzaHorizontal = 90,
 	Ragdoll          = 3,
-	Modo             = "cframe",
+	Objetivo         = "OTROS", -- "OTROS" | "YO"
 }
 
-local ACTIVO    = false
-local lastFling = {}
-local enVuelo   = {}
+local ACTIVO     = false
+local lastFling  = {}
+local enVuelo    = {}
 
 --=========================== UI ===============================
 local parentGui
 do
 	local ok, hui = pcall(function() return gethui() end)
-	if ok and typeof(hui) == "Instance" then
-		parentGui = hui
-	else
-		parentGui = LocalPlayer:WaitForChild("PlayerGui")
-	end
+	parentGui = (ok and typeof(hui) == "Instance") and hui or LocalPlayer:WaitForChild("PlayerGui")
 end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "FlyTrollV21"
+gui.Name = "FlyTrollV3"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.Parent = parentGui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(268, 402)
-main.Position = UDim2.new(0, 24, 0.5, -201)
+main.Size = UDim2.fromOffset(272, 452)
+main.Position = UDim2.new(0, 24, 0.5, -226)
 main.BackgroundColor3 = Color3.fromRGB(14, 17, 23)
 main.BorderSizePixel = 0
 main.Active = true
@@ -69,14 +65,14 @@ titulo.Text = "FLY TROLL"
 titulo.Parent = header
 
 local badge = Instance.new("TextLabel")
-badge.Size = UDim2.new(0, 120, 0, 16)
+badge.Size = UDim2.new(0, 130, 0, 16)
 badge.Position = UDim2.fromOffset(14, 26)
 badge.BackgroundTransparency = 1
 badge.Font = Enum.Font.GothamMedium
 badge.TextSize = 10
 badge.TextXAlignment = Enum.TextXAlignment.Left
 badge.TextColor3 = Color3.fromRGB(0, 220, 180)
-badge.Text = "AUTO MODE  //  V2.1 FIX"
+badge.Text = "AUTO MODE  //  V3.0"
 badge.Parent = header
 
 local cerrar = Instance.new("TextButton")
@@ -100,7 +96,7 @@ sec.Font = Enum.Font.GothamBold
 sec.TextSize = 10
 sec.TextXAlignment = Enum.TextXAlignment.Left
 sec.TextColor3 = Color3.fromRGB(120, 135, 150)
-sec.Text = "PLAYER DETECTION"
+sec.Text = "DETECCIÓN"
 sec.Parent = main
 
 local sub = Instance.new("TextLabel")
@@ -111,7 +107,7 @@ sub.Font = Enum.Font.Gotham
 sub.TextSize = 10
 sub.TextXAlignment = Enum.TextXAlignment.Left
 sub.TextColor3 = Color3.fromRGB(80, 92, 105)
-sub.Text = "Todos los jugadores del servidor"
+sub.Text = "Jugadores del servidor en tu radio"
 sub.Parent = main
 
 local function fila(nombre, valor, min, max, paso, onChange)
@@ -183,32 +179,52 @@ end
 
 fila("Radio de detección", CONFIG.Radio, 3, 60, 1, function(n) CONFIG.Radio = n end)
 	.Position = UDim2.fromOffset(14, 96)
-fila("Cooldown por jugador", CONFIG.Cooldown, 1, 15, 1, function(n) CONFIG.Cooldown = n end)
+fila("Cooldown", CONFIG.Cooldown, 1, 15, 1, function(n) CONFIG.Cooldown = n end)
 	.Position = UDim2.fromOffset(14, 142)
 fila("Fuerza vertical", CONFIG.FuerzaVertical, 40, 400, 20, function(n) CONFIG.FuerzaVertical = n end)
 	.Position = UDim2.fromOffset(14, 188)
 fila("Fuerza horizontal", CONFIG.FuerzaHorizontal, 20, 300, 10, function(n) CONFIG.FuerzaHorizontal = n end)
 	.Position = UDim2.fromOffset(14, 234)
 
-local modoBtn = Instance.new("TextButton")
-modoBtn.Size = UDim2.new(1, -28, 0, 26)
-modoBtn.Position = UDim2.fromOffset(14, 280)
-modoBtn.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-modoBtn.BorderSizePixel = 0
-modoBtn.Font = Enum.Font.GothamMedium
-modoBtn.TextSize = 10
-modoBtn.TextColor3 = Color3.fromRGB(150, 165, 180)
-modoBtn.Text = "MODO: CFRAME  (cambiar)"
-modoBtn.Parent = main
-Instance.new("UICorner", modoBtn).CornerRadius = UDim.new(0, 6)
-modoBtn.MouseButton1Click:Connect(function()
-	CONFIG.Modo = (CONFIG.Modo == "cframe") and "velocity" or "cframe"
-	modoBtn.Text = "MODO: " .. string.upper(CONFIG.Modo) .. "  (cambiar)"
+local objBtn = Instance.new("TextButton")
+objBtn.Size = UDim2.new(1, -28, 0, 28)
+objBtn.Position = UDim2.fromOffset(14, 280)
+objBtn.BackgroundColor3 = Color3.fromRGB(30, 52, 48)
+objBtn.BorderSizePixel = 0
+objBtn.Font = Enum.Font.GothamBold
+objBtn.TextSize = 11
+objBtn.TextColor3 = Color3.fromRGB(0, 230, 190)
+objBtn.Text = "OBJETIVO: LOS OTROS JUGADORES"
+objBtn.Parent = main
+Instance.new("UICorner", objBtn).CornerRadius = UDim.new(0, 6)
+objBtn.MouseButton1Click:Connect(function()
+	CONFIG.Objetivo = (CONFIG.Objetivo == "OTROS") and "YO" or "OTROS"
+	if CONFIG.Objetivo == "OTROS" then
+		objBtn.Text = "OBJETIVO: LOS OTROS JUGADORES"
+		objBtn.BackgroundColor3 = Color3.fromRGB(30, 52, 48)
+		objBtn.TextColor3 = Color3.fromRGB(0, 230, 190)
+	else
+		objBtn.Text = "OBJETIVO: YO (salgo volando)"
+		objBtn.BackgroundColor3 = Color3.fromRGB(52, 44, 30)
+		objBtn.TextColor3 = Color3.fromRGB(240, 200, 90)
+	end
 end)
+
+local probar = Instance.new("TextButton")
+probar.Size = UDim2.new(1, -28, 0, 28)
+probar.Position = UDim2.fromOffset(14, 314)
+probar.BackgroundColor3 = Color3.fromRGB(28, 34, 44)
+probar.BorderSizePixel = 0
+probar.Font = Enum.Font.GothamMedium
+probar.TextSize = 10
+probar.TextColor3 = Color3.fromRGB(170, 185, 200)
+probar.Text = "PROBAR AHORA (ignora radio)"
+probar.Parent = main
+Instance.new("UICorner", probar).CornerRadius = UDim.new(0, 6)
 
 local boton = Instance.new("TextButton")
 boton.Size = UDim2.new(1, -28, 0, 34)
-boton.Position = UDim2.fromOffset(14, 312)
+boton.Position = UDim2.fromOffset(14, 350)
 boton.BackgroundColor3 = Color3.fromRGB(0, 200, 160)
 boton.BorderSizePixel = 0
 boton.Font = Enum.Font.GothamBold
@@ -220,7 +236,7 @@ Instance.new("UICorner", boton).CornerRadius = UDim.new(0, 7)
 
 local estado = Instance.new("TextLabel")
 estado.Size = UDim2.new(1, -28, 0, 18)
-estado.Position = UDim2.fromOffset(14, 350)
+estado.Position = UDim2.fromOffset(14, 388)
 estado.BackgroundTransparency = 1
 estado.Font = Enum.Font.GothamMedium
 estado.TextSize = 10
@@ -230,15 +246,15 @@ estado.Text = "Estado: esperando activación"
 estado.Parent = main
 
 local debug = Instance.new("TextLabel")
-debug.Size = UDim2.new(1, -28, 0, 30)
-debug.Position = UDim2.fromOffset(14, 368)
+debug.Size = UDim2.new(1, -28, 0, 42)
+debug.Position = UDim2.fromOffset(14, 406)
 debug.BackgroundTransparency = 1
 debug.Font = Enum.Font.Code
 debug.TextSize = 10
 debug.TextXAlignment = Enum.TextXAlignment.Left
 debug.TextYAlignment = Enum.TextYAlignment.Top
 debug.TextColor3 = Color3.fromRGB(90, 190, 160)
-debug.Text = "jugadores: -\nmas cercano: -"
+debug.Text = "jugadores: -\nmas cercano: -\nultimo: -"
 debug.Parent = main
 
 do
@@ -260,44 +276,60 @@ do
 end
 
 --========================= LÓGICA =============================
-local function miHRP()
-	local c = LocalPlayer.Character
-	return c and c:FindFirstChild("HumanoidRootPart")
+local function hrpDe(player)
+	local c = player.Character
+	return c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid")
 end
 
+local ultimo = "-"
+
 local function lanzar(player)
-	local char = player.Character
-	local hum  = char and char:FindFirstChildOfClass("Humanoid")
-	local hrp  = char and char:FindFirstChild("HumanoidRootPart")
+	if not player then return end
+	local hrp, hum = hrpDe(player)
 	if not hrp or not hum or hum.Health <= 0 then return end
 
+	local esYo = (player == LocalPlayer)
 	local ahora = os.clock()
 	if enVuelo[player] then return end
 	if ahora - (lastFling[player] or 0) < CONFIG.Cooldown then return end
 	lastFling[player] = ahora
 	enVuelo[player] = true
 
-	local myHrp = miHRP()
-	local dir = myHrp and (hrp.Position - myHrp.Position) or Vector3.new(0, 0, 1)
+	local myHrp = hrpDe(LocalPlayer)
+	local ref = esYo and myHrp or myHrp
+
+	local dir
+	if esYo then
+		-- salir despedido lejos del jugador más cercano
+		local cercano, distMin = nil, math.huge
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer then
+				local h = hrpDe(plr)
+				if h then
+					local d = (h.Position - hrp.Position).Magnitude
+					if d < distMin then cercano, distMin = h, d end
+				end
+			end
+		end
+		dir = cercano and (hrp.Position - cercano.Position) or Vector3.new(0, 0, 1)
+	else
+		dir = myHrp and (hrp.Position - myHrp.Position) or Vector3.new(0, 0, 1)
+	end
 	dir = Vector3.new(dir.X, 0, dir.Z)
 	if dir.Magnitude < 0.5 then dir = Vector3.new(0, 0, 1) end
 	dir = dir.Unit
 
-	pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
 	hum.PlatformStand = true
+	ultimo = esYo and "YO" or player.Name
+	print(("[FLY TROLL] lanzado: %s"):format(ultimo))
 
-	print(("[FLY TROLL] lanzado: %s | dist %.1f"):format(player.Name, myHrp and (hrp.Position - myHrp.Position).Magnitude or 0))
-
-	if CONFIG.Modo == "velocity" then
-		local vel = dir * CONFIG.FuerzaHorizontal + Vector3.new(0, CONFIG.FuerzaVertical, 0)
-		hrp.AssemblyLinearVelocity  = vel
-		hrp.AssemblyAngularVelocity = Vector3.new(math.random(-20, 20), math.random(-20, 20), math.random(-20, 20))
-		local bv = Instance.new("BodyVelocity")
-		bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-		bv.Velocity = vel
-		bv.Parent = hrp
-		task.delay(0.35, function() bv:Destroy() end)
+	if esYo then
+		-- velocidad real: tu cliente controla tu personaje
+		hrp.AssemblyLinearVelocity = dir * CONFIG.FuerzaHorizontal + Vector3.new(0, CONFIG.FuerzaVertical, 0)
+		hrp.AssemblyAngularVelocity = Vector3.new(math.random(-25, 25), math.random(-25, 25), math.random(-25, 25))
 	else
+		-- CFrame: su personaje lo simula su cliente
+		pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
 		local inicio = hrp.Position
 		local t0 = os.clock()
 		local dur = 0.8
@@ -321,6 +353,31 @@ local function lanzar(player)
 	end)
 end
 
+local function masCercano()
+	local myHrp = hrpDe(LocalPlayer)
+	if not myHrp then return nil, math.huge end
+	local mejor, mejorD = nil, math.huge
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local h = hrpDe(plr)
+			if h then
+				local d = (h.Position - myHrp.Position).Magnitude
+				if d < mejorD then mejor, mejorD = plr, d end
+			end
+		end
+	end
+	return mejor, mejorD
+end
+
+probar.MouseButton1Click:Connect(function()
+	if CONFIG.Objetivo == "YO" then
+		lanzar(LocalPlayer)
+	else
+		local p = masCercano()
+		if p then lanzar(p) else estado.Text = "Estado: no hay otros jugadores" end
+	end
+end)
+
 boton.MouseButton1Click:Connect(function()
 	ACTIVO = not ACTIVO
 	if ACTIVO then
@@ -336,46 +393,43 @@ boton.MouseButton1Click:Connect(function()
 		estado.Text = "Estado: esperando activación"
 		estado.TextColor3 = Color3.fromRGB(110, 122, 135)
 	end
-	print("[FLY TROLL] sistema:", ACTIVO and "ON" or "OFF")
 end)
 
 task.spawn(function()
 	while gui.Parent do
 		task.wait(0.08)
-		local myHrp = miHRP()
+		local myHrp = hrpDe(LocalPlayer)
 		if not myHrp then
-			debug.Text = "jugadores: -\nmas cercano: sin personaje"
+			debug.Text = "sin personaje"
 			continue
 		end
 
-		local lista = Players:GetPlayers()
-		local cercanos, masCercano = 0, math.huge
-
-		for _, plr in ipairs(lista) do
+		local total, cercanos, distMin = 0, 0, math.huge
+		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer then
-				local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-				if hrp then
-					local d = (hrp.Position - myHrp.Position).Magnitude
-					if d < masCercano then masCercano = d end
+				local h = hrpDe(plr)
+				if h then
+					total += 1
+					local d = (h.Position - myHrp.Position).Magnitude
+					if d < distMin then distMin = d end
 					if d <= CONFIG.Radio then
 						cercanos += 1
-						if ACTIVO then lanzar(plr) end
+						if ACTIVO and CONFIG.Objetivo == "OTROS" then lanzar(plr) end
 					end
 				end
 			end
 		end
 
-		debug.Text = ("jugadores: %d | en radio: %d\nmas cercano: %s"):format(
-			#lista - 1,
-			cercanos,
-			masCercano == math.huge and "-" or ("%.1f studs"):format(masCercano)
+		if ACTIVO and CONFIG.Objetivo == "YO" and distMin <= CONFIG.Radio then
+			lanzar(LocalPlayer)
+		end
+
+		debug.Text = ("jugadores: %d | en radio: %d\nmas cercano: %s\nultimo: %s"):format(
+			total, cercanos,
+			distMin == math.huge and "-" or ("%.1f studs"):format(distMin),
+			ultimo
 		)
 	end
-end)
-
-Players.PlayerRemoving:Connect(function(p)
-	lastFling[p] = nil
-	enVuelo[p] = nil
 end)
 
 UIS.InputBegan:Connect(function(i, procesado)
@@ -383,4 +437,4 @@ UIS.InputBegan:Connect(function(i, procesado)
 	if i.KeyCode == Enum.KeyCode.F2 then gui.Enabled = not gui.Enabled end
 end)
 
-print("[FLY TROLL V2.1] listo. Revisa el panel de diagnóstico.")
+print("[FLY TROLL V3.0] listo. Botón PROBAR AHORA para verificar.")
